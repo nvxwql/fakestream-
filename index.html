@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FakeStream — Live</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--p:#9147ff;--pd:#772ce8;--pl:#bf94ff;--bg:#0e0e10;--bg2:#18181b;--bg3:#1f1f23;--bg4:#26262c;--bg5:#2d2d35;--t:#efeff1;--t2:#adadb8;--t3:#737378;--acc:#00d4aa;--red:#eb0400;--gold:#ffd700}
+html,body{height:100%;overflow:hidden;font-family:'Inter',sans-serif;background:var(--bg);color:var(--t)}
+.app{display:grid;grid-template-rows:44px 1fr;grid-template-columns:1fr 300px;height:100vh}
+
+.hdr{grid-column:1/-1;background:var(--bg2);border-bottom:1px solid #2a2a2e;display:flex;align-items:center;padding:0 14px;gap:10px}
+.logo{font-weight:900;font-size:15px;color:var(--pl);display:flex;align-items:center;gap:7px}
+.logo-box{width:26px;height:26px;background:var(--p);border-radius:5px;display:flex;align-items:center;justify-content:center;font-size:13px}
+.hdr-r{margin-left:auto;display:flex;align-items:center;gap:8px}
+.vc{display:flex;align-items:center;gap:5px;background:var(--bg3);padding:3px 9px;border-radius:20px;font-size:12px;font-weight:700}
+.ld{width:7px;height:7px;background:var(--red);border-radius:50%;animation:pd 1.5s ease-in-out infinite}
+@keyframes pd{0%,100%{opacity:1}50%{opacity:.4}}
+.btn{padding:5px 14px;background:var(--p);border:none;border-radius:5px;color:#fff;font-size:12px;font-weight:700;cursor:pointer;font-family:'Inter',sans-serif;transition:all .15s}
+.btn:hover{background:var(--pd)}
+.btn.live{background:var(--red);animation:pb 2s ease-in-out infinite}
+@keyframes pb{0%,100%{box-shadow:0 0 0 0 rgba(235,4,0,.4)}50%{box-shadow:0 0 0 7px rgba(235,4,0,0)}}
+
+.va{position:relative;background:#000;overflow:hidden}
+video{width:100%;height:100%;object-fit:cover}
+
+/* SETUP */
+.setup{position:absolute;inset:0;z-index:50;background:rgba(0,0,0,.95);display:flex;align-items:center;justify-content:center}
+.setup-card{background:var(--bg2);border:1px solid #2a2a2e;border-radius:14px;padding:28px;width:360px;display:flex;flex-direction:column;gap:14px}
+.setup-title{font-size:18px;font-weight:900;color:var(--pl);text-align:center}
+.setup-sub{font-size:12px;color:var(--t3);text-align:center;margin-top:-6px}
+.lbl{font-size:11px;font-weight:700;color:var(--t2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px}
+.inp{width:100%;background:var(--bg3);border:1px solid var(--bg5);border-radius:7px;padding:9px 12px;font-size:13px;color:var(--t);font-family:'Inter',sans-serif;outline:none;transition:border-color .15s}
+.inp:focus{border-color:var(--p)}
+.inp::placeholder{color:var(--t3)}
+.row2{display:grid;grid-template-columns:1fr 80px;gap:8px}
+.btn-go{padding:12px;background:var(--p);border:none;border-radius:8px;color:#fff;font-size:14px;font-weight:800;cursor:pointer;font-family:'Inter',sans-serif;margin-top:4px;transition:all .15s}
+.btn-go:hover{background:var(--pd)}
+.cam-row{display:flex;gap:8px}
+.btn-cam{flex:1;padding:9px;background:var(--bg3);border:1px solid var(--bg5);border-radius:7px;color:var(--t2);font-size:12px;font-weight:700;cursor:pointer;font-family:'Inter',sans-serif;transition:all .15s}
+.btn-cam:hover{border-color:var(--p);color:var(--t)}
+.btn-cam.ok{background:rgba(0,212,170,.1);border-color:var(--acc);color:var(--acc)}
+
+/* STARTING SOON */
+.soon{position:absolute;inset:0;z-index:30;background:#0a0a0f;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;transition:opacity .6s}
+.soon.hide{opacity:0;pointer-events:none}
+.soon-emoji{font-size:48px;animation:bob 3s ease-in-out infinite}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+.soon-name{font-size:20px;font-weight:900;color:var(--pl)}
+.soon-bar{width:200px;height:3px;background:var(--bg4);border-radius:2px;overflow:hidden}
+.soon-fill{height:100%;background:var(--p);animation:load 3s ease-in-out forwards}
+@keyframes load{from{width:0}to{width:100%}}
+
+/* OBS OVERLAYS */
+.otl-tl{position:absolute;top:10px;left:10px;display:flex;flex-direction:column;gap:5px;z-index:10;display:none}
+.otl-tr{position:absolute;top:10px;right:10px;display:flex;flex-direction:column;align-items:flex-end;gap:5px;z-index:10;display:none}
+.live-b{background:var(--red);color:#fff;font-size:11px;font-weight:900;padding:2px 8px;border-radius:3px;letter-spacing:.8px}
+.st-title{background:rgba(0,0,0,.78);backdrop-filter:blur(8px);padding:3px 8px;border-radius:3px;font-size:11px;font-weight:700;color:#fff;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vb-ovl{background:rgba(0,0,0,.78);backdrop-filter:blur(8px);padding:3px 8px;border-radius:3px;font-size:11px;font-weight:700;color:#fff;display:flex;align-items:center;gap:4px}
+.vb-ovl .d{width:5px;height:5px;background:var(--red);border-radius:50%}
+
+/* EVENTS */
+.ev-wrap{position:absolute;bottom:52px;left:10px;display:flex;flex-direction:column;gap:4px;z-index:10;pointer-events:none}
+.ev{background:rgba(0,0,0,.82);backdrop-filter:blur(8px);border-left:3px solid var(--p);padding:4px 9px;border-radius:0 5px 5px 0;font-size:11px;font-weight:700;color:#fff;animation:sil .35s ease-out,fo .4s ease-in 2.6s forwards;max-width:220px}
+.ev.dn{border-left-color:var(--gold)}.ev.sb{border-left-color:var(--acc)}.ev.fl{border-left-color:#a78bfa}
+@keyframes sil{from{transform:translateX(-20px);opacity:0}to{transform:translateX(0);opacity:1}}
+@keyframes fo{to{opacity:0}}
+
+/* DONATION POPUP */
+.dn-popup{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);z-index:15;pointer-events:none}
+.dn-card{background:rgba(14,8,30,.96);border:1px solid var(--p);border-radius:10px;padding:10px 20px;text-align:center;animation:da .5s ease-out;min-width:200px}
+@keyframes da{0%{transform:scale(.4) translateY(30px);opacity:0}65%{transform:scale(1.04) translateY(-4px)}100%{transform:scale(1) translateY(0);opacity:1}}
+.dn-amt{font-size:26px;font-weight:900;color:var(--gold)}.dn-name{font-size:13px;font-weight:700;color:var(--pl);margin-top:2px}.dn-msg{font-size:11px;color:var(--t2);margin-top:3px;font-style:italic}
+
+/* SUB POPUP */
+.sub-popup{position:absolute;top:60px;left:50%;transform:translateX(-50%);z-index:14;pointer-events:none;opacity:0;transition:opacity .3s}
+.sub-popup.show{opacity:1}
+.sub-card{background:rgba(14,5,35,.95);border:1px solid var(--p);border-radius:10px;padding:12px 20px;text-align:center;animation:sa .4s ease-out}
+@keyframes sa{from{transform:scale(.7) translateY(-20px);opacity:0}to{transform:scale(1) translateY(0);opacity:1}}
+.sub-icon{font-size:28px;display:inline-block;animation:spin-s 3s linear infinite}
+@keyframes spin-s{to{transform:rotate(360deg)}}
+.sub-name{font-size:15px;font-weight:800;color:var(--pl)}.sub-mo{font-size:11px;color:var(--t2);margin-top:2px}
+
+/* FLOATS */
+.float-r{position:absolute;right:0;bottom:42px;width:50px;height:180px;pointer-events:none;overflow:hidden}
+.fr{position:absolute;bottom:0;right:8px;font-size:18px;animation:fup 2s ease-out forwards}
+@keyframes fup{0%{transform:translateY(0) scale(.5);opacity:1}100%{transform:translateY(-160px) scale(1);opacity:0}}
+
+/* BOTTOM BAR */
+.bb{position:absolute;bottom:0;left:0;right:0;background:rgba(0,0,0,.88);backdrop-filter:blur(8px);padding:5px 10px;display:flex;align-items:center;justify-content:space-between;z-index:10;display:none}
+.bstats{display:flex;gap:12px;font-size:10px;color:var(--t2)}
+.sv{color:#fff;font-weight:700}
+.rxbar{display:flex;gap:4px}
+.rxb{background:rgba(255,255,255,.08);border:none;border-radius:18px;padding:2px 7px;font-size:13px;cursor:pointer;color:#fff;transition:all .15s}
+.rxb:hover{background:rgba(145,71,255,.3);transform:scale(1.2)}
+
+/* CHAT */
+.cp{background:var(--bg2);border-left:1px solid #2a2a2e;display:flex;flex-direction:column;overflow:hidden}
+.ch{padding:8px 14px;border-bottom:1px solid #2a2a2e;display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+.ct{font-size:12px;font-weight:800}
+.spd-wrap{display:flex;gap:4px}
+.spd{padding:2px 6px;border-radius:3px;border:1px solid #3a3a42;background:transparent;color:var(--t);font-size:10px;cursor:pointer;font-family:'Inter',sans-serif}
+.spd.on{background:var(--p);border-color:var(--p)}
+
+.pers-bar{padding:5px 10px;border-bottom:1px solid #2a2a2e;display:flex;gap:4px;overflow-x:auto;flex-shrink:0;scrollbar-width:none}
+.pers-bar::-webkit-scrollbar{height:0}
+.pp{padding:2px 8px;border-radius:20px;border:1px solid #3a3a42;background:transparent;color:var(--t2);font-size:10px;font-weight:700;cursor:pointer;font-family:'Inter',sans-serif;white-space:nowrap}
+.pp.on{background:rgba(145,71,255,.2);border-color:var(--p);color:var(--pl)}
+
+.feats{padding:5px 10px;border-bottom:1px solid #2a2a2e;display:flex;gap:3px;flex-wrap:wrap;flex-shrink:0}
+.fp{padding:2px 7px;border-radius:20px;border:1px solid #3a3a42;background:transparent;color:var(--t2);font-size:10px;font-weight:700;cursor:pointer;font-family:'Inter',sans-serif}
+.fp.on{background:rgba(145,71,255,.15);border-color:var(--p);color:var(--pl)}
+
+.typing-ind{display:flex;align-items:center;gap:4px;padding:3px 14px;height:20px;flex-shrink:0}
+.tdot{width:4px;height:4px;background:var(--t3);border-radius:50%;animation:td .8s ease-in-out infinite}
+.tdot:nth-child(2){animation-delay:.15s}.tdot:nth-child(3){animation-delay:.3s}
+@keyframes td{0%,100%{opacity:.3;transform:translateY(0)}50%{opacity:1;transform:translateY(-3px)}}
+
+.cm{flex:1;overflow-y:auto;padding:4px 0}
+.cm::-webkit-scrollbar{width:3px}
+.cm::-webkit-scrollbar-thumb{background:var(--bg4)}
+.msg{padding:2px 12px;font-size:12px;line-height:1.4;animation:mi .2s ease-out}
+.msg:hover{background:var(--bg3)}
+@keyframes mi{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+.msg.hl{background:rgba(145,71,255,.07);border-left:2px solid var(--p)}
+.msg.dm{background:rgba(255,215,0,.05);border-left:2px solid var(--gold)}
+.msg.sm{background:rgba(0,212,170,.05);border-left:2px solid var(--acc)}
+.mu{font-weight:700;font-size:12px}
+.mb{display:inline-block;width:12px;height:12px;border-radius:2px;font-size:8px;line-height:12px;text-align:center;font-weight:900;margin-right:2px;vertical-align:middle}
+.bm{background:#00ad03}.bs{background:var(--p)}.bv{background:var(--gold);color:#000}
+
+.stats-row{padding:5px 10px;border-top:1px solid #2a2a2e;display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;flex-shrink:0}
+.sc2{background:var(--bg3);border-radius:4px;padding:4px 6px;text-align:center}
+.sl{font-size:9px;color:var(--t3);font-weight:600;text-transform:uppercase;letter-spacing:.4px}
+.sv2{font-size:13px;font-weight:800}
+
+.cia{padding:8px 10px;border-top:1px solid #2a2a2e;flex-shrink:0}
+.ciw{background:var(--bg3);border:1px solid #3a3a42;border-radius:6px;padding:6px 10px;font-size:12px;color:var(--t3);display:flex;align-items:center;gap:6px}
+</style>
+</head>
+<body>
+<div class="app">
+
+<header class="hdr">
+  <div class="logo"><div class="logo-box">📡</div>FakeStream</div>
+  <div style="display:flex;gap:3px;margin-left:10px" id="tabs">
+    <button class="btn" style="background:var(--p);font-size:11px;padding:3px 10px" data-m="twitch">🟣 Twitch</button>
+    <button class="btn" style="background:var(--bg4);font-size:11px;padding:3px 10px" data-m="tiktok">🎵 TikTok</button>
+    <button class="btn" style="background:var(--bg4);font-size:11px;padding:3px 10px" data-m="kick">⚡ Kick</button>
+    <button class="btn" style="background:var(--bg4);font-size:11px;padding:3px 10px" data-m="viral">🔥 Viral</button>
+  </div>
+  <div class="hdr-r">
+    <div class="vc"><div class="ld"></div><span id="vn">0</span> глядачів</div>
+    <button class="btn" id="startBtn">▶ Старт</button>
+  </div>
+</header>
+
+<div class="va" id="va">
+  <video id="vid" autoplay muted playsinline style="display:none"></video>
+
+  <!-- SETUP -->
+  <div class="setup" id="setup">
+    <div class="setup-card">
+      <div class="setup-title">📡 FakeStream</div>
+      <div class="setup-sub">Налаштуй стрім і вперед!</div>
+      <div>
+        <div class="lbl">Твоє ім'я / нікнейм</div>
+        <input class="inp" id="siName" placeholder="Наприклад: ВасяГеймер_UA" maxlength="30">
+      </div>
+      <div>
+        <div class="lbl">Назва стріму</div>
+        <input class="inp" id="siTitle" placeholder="Ranked Grind — до Майстра! 🎮" maxlength="60">
+      </div>
+      <div class="row2">
+        <div>
+          <div class="lbl">Гра</div>
+          <input class="inp" id="siGame" placeholder="Valorant" maxlength="30">
+        </div>
+        <div>
+          <div class="lbl">Аватар</div>
+          <input class="inp" id="siEmoji" placeholder="🎮" maxlength="4" style="text-align:center;font-size:20px">
+        </div>
+      </div>
+      <div>
+        <div class="lbl">Камера</div>
+        <div class="cam-row">
+          <button class="btn-cam" id="camBtn">📷 Підключити камеру</button>
+          <button class="btn-cam" id="nocBtn">🚫 Без камери</button>
+        </div>
+      </div>
+      <button class="btn-go" id="setupDone">🚀 Запустити стрім!</button>
+    </div>
+  </div>
+
+  <!-- STARTING SOON -->
+  <div class="soon" id="soon" style="display:none">
+    <div class="soon-emoji" id="soonEmoji">📡</div>
+    <div class="soon-name" id="soonName">Loading...</div>
+    <div style="font-size:13px;color:var(--t2)">Stream Starting Soon...</div>
+    <div class="soon-bar"><div class="soon-fill"></div></div>
+  </div>
+
+  <!-- OVERLAYS -->
+  <div class="otl-tl" id="otlTL">
+    <div class="live-b" id="modeBadge">🔴 LIVE</div>
+    <div class="st-title" id="stTitle">Норм стрім 🎮</div>
+  </div>
+  <div class="otl-tr" id="otlTR">
+    <div class="vb-ovl"><div class="d"></div><span id="vbNum">0</span></div>
+    <div style="font-size:10px;color:rgba(255,255,255,.5)" id="timeTR">00:00:00</div>
+  </div>
+
+  <div class="ev-wrap" id="evWrap"></div>
+  <div class="float-r" id="floatR"></div>
+  <div class="dn-popup" id="dnPopup"></div>
+  <div class="sub-popup" id="subPopup"></div>
+
+  <div class="bb" id="bb">
+    <div class="bstats">
+      <span>⏱ <span class="sv" id="stTime">00:00:00</span></span>
+      <span>📈 <span class="sv" id="peakV">0</span></span>
+      <span>💰 <span class="sv" id="totDn">$0</span></span>
+      <span>🔔 <span class="sv" id="totFl">0</span></span>
+    </div>
+    <div class="rxbar">
+      <button class="rxb" onclick="rx('😂')">😂</button>
+      <button class="rxb" onclick="rx('🔥')">🔥</button>
+      <button class="rxb" onclick="rx('💜')">💜</button>
+      <button class="rxb" onclick="rx('👑')">👑</button>
+      <button class="rxb" onclick="rx('🇺🇦')">🇺🇦</button>
+    </div>
+  </div>
+</div>
+
+<!-- CHAT PANEL -->
+<div class="cp">
+  <div class="ch">
+    <div class="ct">💬 Чат <span style="color:var(--t3);font-weight:400;font-size:10px" id="chatOnline">0 онлайн</span></div>
+    <div class="spd-wrap">
+      <button class="spd" data-sp="slow">🐢</button>
+      <button class="spd on" data-sp="norm">⚡</button>
+      <button class="spd" data-sp="hyper">🚀</button>
+    </div>
+  </div>
+  <div class="pers-bar">
+    <button class="pp on" data-p="normal">🎮 Normal</button>
+    <button class="pp" data-p="toxic">☠️ Toxic</button>
+    <button class="pp" data-p="wholesome">💜 Wholesome</button>
+    <button class="pp" data-p="esports">🏆 Esports</button>
+    <button class="pp" data-p="brainrot">🧠 Brainrot</button>
+    <button class="pp" data-p="ua">🇺🇦 UA Mode</button>
+  </div>
+  <div class="feats">
+    <button class="fp on" data-f="dono">💰 Донати</button>
+    <button class="fp on" data-f="follows">🔔 Фолоу</button>
+    <button class="fp on" data-f="subs">🌟 Саби</button>
+    <button class="fp" data-f="tts">🔊 TTS</button>
+  </div>
+  <div class="typing-ind" id="typingInd" style="display:none">
+    <div class="tdot"></div><div class="tdot"></div><div class="tdot"></div>
+    <span style="font-size:10px;color:var(--t3);margin-left:4px" id="typingName">пише...</span>
+  </div>
+  <div class="cm" id="cm">
+    <div style="padding:40px 14px;text-align:center;color:var(--t3);font-size:12px">
+      <div style="font-size:32px;margin-bottom:8px">🎮</div>
+      Заповни форму і натисни Старт
+    </div>
+  </div>
+  <div class="stats-row">
+    <div class="sc2"><div class="sl">Донати</div><div class="sv2" id="sTotDn">$0</div></div>
+    <div class="sc2"><div class="sl">Фолоу</div><div class="sv2" id="sTotFl">0</div></div>
+    <div class="sc2"><div class="sl">Пік</div><div class="sv2" id="sPeak">0</div></div>
+  </div>
+  <div class="cia">
+    <div class="ciw"><span style="flex:1;color:var(--t3)">Тільки для підписників 🔒</span><span style="font-size:16px">😊</span></div>
+  </div>
+</div>
+</div>
+
+<script>
+// ── STATE ──
+const S={live:false,viewers:0,peak:0,dono:0,follows:0,subs:0,start:null,mode:'twitch',speed:'norm',personality:'normal',feats:{dono:true,follows:true,subs:true,tts:false},timers:[],repeatedUsers:{},info:{}};
+
+const NAMES_UA=['ВасяГаймер','БандерівецьUA','КиянинOnline','ЛьвівськийЧіл','ГОЙДА_forever','Козак_123','DniprovecUA','ZSU_fan','Ukr_bro','Sasha_Kyiv','MaxUA_stream','YurkoGames','BohDANz','Ірина_UA','Степан_2024','NightUA','OlgaLive','TopUkrainian'];
+const NAMES_RU=['RussianBro','Makc228','Nikita_str','AlexRu','PetyaSPb','DimaStream','SergeyChill'];
+const COLORS=['#9147ff','#bf94ff','#00b5ad','#72d7f5','#fc8b34','#53fc18','#ff6bcb','#ffd700','#00e5ff'];
+
+const MSGS={
+  normal:{ua:['харош 😂','та ну нееее','ГОЙДААА 🇺🇦','норм стрім','легенда','++++ в чат','це кліп','WTF LOL','ТОП СТРІМ','красавчик 💜','PogChamp','ОМЕГАЛУЛ','ти кращий','КЛІП КЛІП!','хто з Києва?','😂😂😂','🔥🔥🔥','🇺🇦🇺🇦','LULW','FeelsGoodMan','дивлюсь вже 2 год','ти живий?'],ru:['красавчик','норм','лол','ахах','ору','клип давай','LULW','gg','больше']},
+  toxic:{ua:['нудно','це жах','СКІП СКІП','кринж','0/10','вимкни вже'],ru:['скучно','выключи','ужас','кринж']},
+  wholesome:{ua:['ти найкращий 💜','дякую за стрім!','чудово! ⭐','серце 💜💜'],ru:['ты лучший 💜','спасибо!','молодец!']},
+  esports:{ua:['aim diff','skill issue','clutch!','gg ez','pro moves'],ru:['gg wp','skill issue','aim diff']},
+  brainrot:{ua:['SIGMA','skibidi rizz','no cap fr','ohio moment','W rizz','based'],ru:['sigma','skibidi','based','W moment']},
+  ua:{ua:['Слава Україні! 🇺🇦','ZSU стронг 💪','ГОЙДААА','Київ онлайн!','за перемогу! 💙💛','🇺🇦🇺🇦🇺🇦'],ru:['норм стрим','gg']}
+};
+
+const DONOS=[{n:'Андрій',a:200,m:'Ти найкращий!'},{n:'Maks',a:5,m:''},{n:'ГОЙДА_бро',a:50,m:'ГОЙДААА! 🇺🇦'},{n:'Ірина_UA',a:25,m:'За перемогу! 💙💛'},{n:'AnonymDono',a:500,m:'ЛЕГЕНДА'},{n:'StreamFan',a:10,m:''},{n:'BogdanZ',a:75,m:'Луцьк тут!'},{n:'Dmytro',a:100,m:'Топ стрімер!'}];
+const RAIDS=[{f:'NightStream_UA',v:142},{f:'UkrGamesTV',v:89},{f:'XlabStream',v:312}];
+
+const R=a=>a[Math.floor(Math.random()*a.length)];
+const RI=(n,x)=>Math.floor(Math.random()*(x-n+1))+n;
+const fmt=n=>n>=1000?(n/1000).toFixed(1)+'K':String(n);
+const fmtT=ms=>{const s=Math.floor(ms/1000),h=Math.floor(s/3600),m=Math.floor((s%3600)/60),sc=s%60;return[h,m,sc].map(x=>String(x).padStart(2,'0')).join(':')};
+
+// ── BROADCAST TO ADMIN via BroadcastChannel ──
+const bc = new BroadcastChannel('fakestream_admin');
+function broadcastState(){
+  bc.postMessage({
+    type:'update',
+    data:{
+      id: S.info.id,
+      name: S.info.name,
+      title: S.info.title,
+      game: S.info.game,
+      emoji: S.info.emoji,
+      mode: S.mode,
+      viewers: S.viewers,
+      peak: S.peak,
+      dono: S.dono,
+      follows: S.follows,
+      subs: S.subs,
+      live: S.live,
+      start: S.start,
+    }
+  });
+}
+
+function broadcastMsg(user, text, color){
+  bc.postMessage({type:'chat', id: S.info.id, user, text, color});
+}
+
+function broadcastEvent(evtType, data){
+  bc.postMessage({type:'event', id: S.info.id, evtType, data});
+}
+
+function addMsg(u,t,o={}){
+  const cm=document.getElementById('cm');
+  const el=document.createElement('div');
+  el.className='msg'+(o.hl?' hl':'')+(o.dn?' dm':'')+(o.sub?' sm':'');
+  const bgs=o.isMod?'<span class="mb bm">M</span>':o.isSub?'<span class="mb bs">S</span>':o.isVip?'<span class="mb bv">V</span>':'';
+  el.innerHTML=`<span class="mu" style="${o.color||''}">${bgs}${u}</span>: <span style="color:var(--t)">${t}</span>`;
+  cm.appendChild(el);
+  while(cm.children.length>100)cm.removeChild(cm.firstChild);
+  cm.scrollTop=cm.scrollHeight;
+  broadcastMsg(u, t, o.color||'');
+}
+
+function showEv(txt,type=''){
+  const w=document.getElementById('evWrap');
+  const el=document.createElement('div');el.className='ev '+type;el.textContent=txt;
+  w.appendChild(el);
+  if(w.children.length>5)w.removeChild(w.firstChild);
+  setTimeout(()=>{if(w.contains(el))w.removeChild(el);},3200);
+}
+
+function showDono(d){
+  document.getElementById('dnPopup').innerHTML=`<div class="dn-card"><div class="dn-amt">$${d.a}</div><div class="dn-name">💜 ${d.n}</div>${d.m?`<div class="dn-msg">"${d.m}"</div>`:''}</div>`;
+  addMsg(d.n,`задонатив $${d.a}${d.m?' — '+d.m:''}`,{dn:true,color:'color:var(--gold)',hl:true});
+  showEv(`💰 ${d.n} задонатив $${d.a}!`,'dn');
+  S.dono+=d.a;
+  document.getElementById('totDn').textContent='$'+S.dono;
+  document.getElementById('sTotDn').textContent='$'+S.dono;
+  if(S.feats.tts&&window.speechSynthesis){const u=new SpeechSynthesisUtterance(`${d.n} задонатив ${d.a} доларів! ${d.m}`);u.lang='uk-UA';u.rate=.9;window.speechSynthesis.speak(u);}
+  broadcastEvent('donation', d);
+  broadcastState();
+  setTimeout(()=>{document.getElementById('dnPopup').innerHTML='';},4500);
+}
+
+function showSub(name,months){
+  const p=document.getElementById('subPopup');
+  p.innerHTML=`<div class="sub-card"><div class="sub-icon">⭐</div><div class="sub-name">${name}</div><div class="sub-mo">${months>1?months+' місяців поспіль!':'оформив підписку!'}</div></div>`;
+  p.classList.add('show');
+  addMsg(name,months>1?`продовжив підписку — ${months} міс 🌟`:'щойно підписався! 🌟',{sub:true,color:'color:var(--pl)',hl:true});
+  showEv(`⭐ ${name} підписався!`,'sb');
+  broadcastEvent('sub',{name,months});
+  broadcastState();
+  setTimeout(()=>{p.classList.remove('show');p.innerHTML='';},3500);
+}
+
+function rx(e){
+  const c=document.getElementById('floatR');
+  const el=document.createElement('div');el.className='fr';
+  el.style.animationDelay=Math.random()*.3+'s';
+  el.textContent=e;c.appendChild(el);
+  setTimeout(()=>{if(c.contains(el))c.removeChild(el);},2500);
+}
+
+function updateV(){
+  document.getElementById('vn').textContent=fmt(S.viewers);
+  document.getElementById('vbNum').textContent=fmt(S.viewers);
+  document.getElementById('chatOnline').textContent=fmt(Math.floor(S.viewers*.06))+' онлайн';
+  if(S.viewers>S.peak){S.peak=S.viewers;document.getElementById('peakV').textContent=fmt(S.peak);document.getElementById('sPeak').textContent=fmt(S.peak);}
+  broadcastState();
+}
+
+let typingTO=null;
+function showTyping(name){
+  const t=document.getElementById('typingInd');
+  document.getElementById('typingName').textContent=name+' пише...';
+  t.style.display='flex';
+  if(typingTO)clearTimeout(typingTO);
+  typingTO=setTimeout(()=>{t.style.display='none';},1200);
+}
+
+function getMsg(){const isUa=Math.random()<(S.personality==='ua'?.95:.7);const pool=MSGS[S.personality]||MSGS.normal;return{msg:R(isUa?pool.ua:pool.ru),isUa};}
+function getUser(isUa){const names=isUa?NAMES_UA:NAMES_RU;const u=R(names);if(!S.repeatedUsers[u])S.repeatedUsers[u]={color:R(COLORS),isSub:Math.random()<.25,isVip:Math.random()<.03};return{name:u,...S.repeatedUsers[u]};}
+
+function chatTick(){
+  if(!S.live)return;
+  const{msg,isUa}=getMsg();const u=getUser(isUa);
+  showTyping(u.name);
+  const t=setTimeout(()=>{
+    if(!S.live)return;
+    addMsg(u.name,msg,{color:`color:${u.color}`,isSub:u.isSub,isVip:u.isVip,hl:Math.random()<.12});
+    if(Math.random()<.06){setTimeout(()=>{const u2=getUser(isUa);addMsg(u2.name,R(['😂😂😂','LULW','🔥🔥🔥','🇺🇦🇺🇦','PogChamp']),{color:`color:${u2.color}`});},RI(200,500));}
+    schedChat();
+  },RI(400,900));
+  S.timers.push(t);
+}
+
+function schedChat(){if(!S.live)return;const sp={slow:2800,norm:850,hyper:220}[S.speed];const t=setTimeout(chatTick,sp+RI(-100,100));S.timers.push(t);}
+
+function sched(fn,minMs,maxMs){function go(){if(!S.live)return;fn();const t=setTimeout(go,RI(minMs,maxMs));S.timers.push(t);}const t=setTimeout(go,RI(minMs,maxMs));S.timers.push(t);}
+
+function startStream(){
+  const name=document.getElementById('siName').value.trim()||'Анонімний';
+  const title=document.getElementById('siTitle').value.trim()||'FakeStream Live 🎮';
+  const game=document.getElementById('siGame').value.trim()||'Just Chatting';
+  const emoji=document.getElementById('siEmoji').value.trim()||'📡';
+  S.info={id: Date.now().toString(36)+Math.random().toString(36).slice(2), name,title,game,emoji};
+
+  document.getElementById('setup').style.display='none';
+  const soon=document.getElementById('soon');
+  soon.style.display='flex';
+  document.getElementById('soonEmoji').textContent=emoji;
+  document.getElementById('soonName').textContent=name;
+
+  setTimeout(()=>{
+    soon.style.opacity='0';
+    setTimeout(()=>{soon.style.display='none';},600);
+  },3000);
+
+  S.live=true;S.start=Date.now();S.viewers=0;S.dono=0;S.follows=0;S.subs=0;S.peak=0;
+  const vTarget={twitch:RI(8000,18000),tiktok:RI(10000,20000),kick:RI(5000,12000),viral:RI(15000,25000)}[S.mode];
+
+  document.getElementById('startBtn').textContent='⬛ Стоп';
+  document.getElementById('startBtn').classList.add('live');
+  document.getElementById('otlTL').style.display='flex';
+  document.getElementById('otlTR').style.display='flex';
+  document.getElementById('bb').style.display='flex';
+
+  const modes={twitch:'🔴 LIVE',tiktok:'🔴 TikTok',kick:'⚡ KICK',viral:'🔥 VIRAL'};
+  document.getElementById('modeBadge').textContent=modes[S.mode]||'🔴 LIVE';
+  document.getElementById('stTitle').textContent=title;
+  document.getElementById('cm').innerHTML='';
+
+  // Notify admin
+  bc.postMessage({type:'stream_start', data: S.info});
+  broadcastState();
+
+  setTimeout(()=>addMsg('StreamBot','🎉 Стрім розпочато!',{color:'color:var(--acc)',isMod:true}),400);
+  setTimeout(()=>addMsg(R(NAMES_UA),'ПЕРШИЙ!!! 🔥',{color:R(COLORS)}),1000);
+  setTimeout(()=>addMsg(R(NAMES_UA),'нарешті стрімить!',{color:R(COLORS)}),1800);
+
+  schedChat();
+  if(S.feats.dono)sched(()=>showDono(R(DONOS)),15000,45000);
+  if(S.feats.subs)sched(()=>{const u=R(NAMES_UA);const mo=Math.random()<.3?RI(2,24):1;showSub(u,mo);S.subs++;document.getElementById('totFl').textContent=String(S.follows+S.subs);document.getElementById('sTotFl').textContent=String(S.follows+S.subs);},20000,50000);
+  if(S.feats.follows)sched(()=>{const u=R(NAMES_UA);showEv(`🔔 ${u} підписався!`,'fl');addMsg(u,'Щойно підписався! 👋',{color:R(COLORS),hl:true});S.follows++;document.getElementById('totFl').textContent=String(S.follows+S.subs);document.getElementById('sTotFl').textContent=String(S.follows+S.subs);broadcastState();},5000,18000);
+  sched(()=>rx(R(['😂','🔥','💜','👑','🇺🇦'])),2000,5000);
+
+  const vInt=setInterval(()=>{
+    if(!S.live){clearInterval(vInt);return;}
+    const elapsed=Date.now()-S.start;const prog=Math.min(elapsed/60000,1);
+    const spike=Math.random()<.04?RI(300,1000):0;
+    S.viewers=Math.max(500,Math.min(Math.floor(S.viewers+(vTarget*prog-S.viewers)*.04+RI(-80,60)+spike),26000));
+    updateV();
+  },1500);S.timers.push(vInt);
+
+  const tmrInt=setInterval(()=>{
+    if(!S.live){clearInterval(tmrInt);return;}
+    const e=Date.now()-S.start;
+    document.getElementById('stTime').textContent=fmtT(e);
+    document.getElementById('timeTR').textContent=fmtT(e);
+  },1000);S.timers.push(tmrInt);
+}
+
+function stopStream(){
+  S.live=false;
+  S.timers.forEach(t=>{try{clearInterval(t);clearTimeout(t);}catch(e){}});S.timers=[];
+  document.getElementById('startBtn').textContent='▶ Старт';
+  document.getElementById('startBtn').classList.remove('live');
+  document.getElementById('otlTL').style.display='none';
+  document.getElementById('otlTR').style.display='none';
+  document.getElementById('bb').style.display='none';
+  document.getElementById('typingInd').style.display='none';
+  S.viewers=0;updateV();
+  bc.postMessage({type:'stream_end', id: S.info.id});
+  addMsg('System',`✅ Стрім завершено! Пік: ${fmt(S.peak)} • $${S.dono} • ${S.follows+S.subs} підписників`,{color:'color:var(--t2)',isMod:true});
+}
+
+async function initCam(){
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({video:true,audio:true});
+    const v=document.getElementById('vid');v.srcObject=stream;v.style.display='block';
+    document.getElementById('camBtn').textContent='✅ Камера підключена';
+    document.getElementById('camBtn').className='btn-cam ok';
+  }catch(e){
+    document.getElementById('camBtn').textContent='❌ Камера недоступна';
+  }
+}
+
+// EVENTS
+document.getElementById('setupDone').addEventListener('click',()=>{
+  if(!document.getElementById('siName').value.trim()){document.getElementById('siName').focus();return;}
+  startStream();
+});
+document.getElementById('startBtn').addEventListener('click',()=>{if(S.live)stopStream();else document.getElementById('setup').style.display='flex';});
+document.getElementById('camBtn').addEventListener('click',initCam);
+document.getElementById('nocBtn').addEventListener('click',()=>{
+  if(!document.getElementById('siName').value.trim()){document.getElementById('siName').focus();return;}
+  startStream();
+});
+
+document.getElementById('tabs').addEventListener('click',e=>{
+  const t=e.target.closest('button[data-m]');if(!t)return;
+  document.querySelectorAll('#tabs button').forEach(b=>b.style.background='var(--bg4)');
+  t.style.background='var(--p)';S.mode=t.dataset.m;
+});
+
+document.querySelectorAll('.spd').forEach(b=>{
+  b.addEventListener('click',()=>{document.querySelectorAll('.spd').forEach(x=>x.classList.remove('on'));b.classList.add('on');S.speed=b.dataset.sp;});
+});
+
+document.querySelectorAll('.pp').forEach(b=>{
+  b.addEventListener('click',()=>{document.querySelectorAll('.pp').forEach(x=>x.classList.remove('on'));b.classList.add('on');S.personality=b.dataset.p;});
+});
+
+document.querySelectorAll('.fp').forEach(b=>{
+  b.addEventListener('click',()=>{const f=b.dataset.f;S.feats[f]=!S.feats[f];b.classList.toggle('on',S.feats[f]);});
+});
+</script>
+</body>
+</html>
